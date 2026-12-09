@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ITS_YOUR_TURN, type EventConfig } from "../../../shared/evergreenEvent";
 
 const gold = "#b18b3d";
@@ -17,11 +17,37 @@ const outcomes = [
 export function EvergreenPreview({ event }: { event: EventConfig }) {
   const [stage, setStage] = useState<"landing" | "gift">("landing");
   const [consent, setConsent] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [links, setLinks] = useState<{giftUrl:string;accessUrl:string}|null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/evergreen/status", {cache:"no-store"}).then(r=>r.ok?r.json():null)
+      .then(v=>{if(active)setOpen(v?.open===true);}).catch(()=>{});
+    return ()=>{active=false;};
+  }, []);
+  async function register(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!open || busy) return;
+    setBusy(true); setError("");
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const response = await fetch("/api/evergreen/register", {method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({firstName,email,marketingConsent:consent,website,
+          source:(q.get("utm_source")||"direct").slice(0,80),campaign:(q.get("utm_campaign")||"").slice(0,120)})});
+      const data = await response.json();
+      if (!response.ok || !data.ok || !data.giftUrl || !data.accessUrl) throw new Error(data.error || "Registration unavailable. Please try again.");
+      setLinks({giftUrl:data.giftUrl,accessUrl:data.accessUrl}); setStage("gift");
+    } catch(e) {setError(e instanceof Error?e.message:"Please try again.");}
+    finally {setBusy(false);}
+  }
   const ctaStyle = "inline-block rounded-sm px-6 py-4 text-base font-bold tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4";
   return <main className="min-h-screen" style={{ background: paper, color: "#181818" }}>
-    <div className="p-3 text-center text-sm font-semibold" style={{background:"#e9dfc6"}}>
-      Development preview only — no registrations, email or personal information are collected.
-    </div>
+    {!open && <div className="p-3 text-center text-sm font-semibold" style={{background:"#e9dfc6"}}>Development preview only — no registrations, email or personal information are collected.</div>}
     <header className="px-6 py-16 text-center" style={{background:"#151515", color:"#fff"}}>
       <div className="mx-auto max-w-3xl">
         <div className="text-sm uppercase tracking-widest" style={{color:"#e3c575"}}>{event.brand}</div>
@@ -59,17 +85,21 @@ export function EvergreenPreview({ event }: { event: EventConfig }) {
       <div className="border p-6 sm:p-8" style={{borderColor:gold,background:"#fff"}}>
         {stage === "landing" ? <>
           <h2 className="font-serif text-3xl font-bold">It's your turn to build.</h2>
-          <p className="my-4">Registration preview: the released page will request first name and email only.</p>
+          <p className="my-4">{open?"Register for your free masterclass and complimentary exercise.":"Registration preview: the released page will request first name and email only."}</p>
+          <form onSubmit={register}>
           <div className="space-y-3" aria-label="Example fields">
-            <label className="block text-sm font-semibold">First name<input className="mt-1 w-full border p-3" value="Example" disabled /></label>
-            <label className="block text-sm font-semibold">Email<input className="mt-1 w-full border p-3" value="example@example.com" disabled /></label>
+            <label className="block text-sm font-semibold">First name<input className="mt-1 w-full border p-3" value={open?firstName:"Example"} onChange={e=>setFirstName(e.target.value)} disabled={!open} required maxLength={120} autoComplete="given-name" /></label>
+            <label className="block text-sm font-semibold">Email<input className="mt-1 w-full border p-3" type="email" value={open?email:"example@example.com"} onChange={e=>setEmail(e.target.value)} disabled={!open} required maxLength={320} autoComplete="email" /></label>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mt-1"/>Optional: I would also like to receive business teaching and offers by email. I can unsubscribe anytime.</label>
           </div>
-          <button className={ctaStyle+" mt-6 w-full"} style={{background:"#181818",color:"#f2d78e"}} onClick={()=>setStage("gift")}>Preview registration and gift</button>
-          <p className="mt-3 text-xs">No real registration occurs. The recording and approved gift delivery links are not yet configured.</p>
+          {open && <div className="hidden" aria-hidden="true"><label>Leave blank<input tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)}/></label></div>}
+          {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
+          <button type={open?"submit":"button"} disabled={busy} className={ctaStyle+" mt-6 w-full"} style={{background:"#181818",color:"#f2d78e"}} onClick={()=>{if(!open)setStage("gift");}}>{open?(busy?"Registering…":event.cta):"Preview registration and gift"}</button>
+          </form>
+          {!open && <p className="mt-3 text-xs">No real registration occurs. The recording and approved gift delivery links are not yet configured.</p>}
         </> : <div aria-live="polite">
           <h2 className="font-serif text-3xl font-bold">Your next step starts here.</h2>
-          <p className="mt-3">Example confirmation screen. In the released journey, your gift and masterclass access will also be emailed to you.</p>
+          <p className="mt-3">{links?"Your registration is complete. Your exercise and recording are available below.":"Example confirmation screen. In the released journey, your gift and masterclass access will also be emailed to you."}</p>
           <h3 className="mt-6 font-bold">{event.gift.title}</h3>
           <ol className="mt-3 list-decimal space-y-3 pl-6">
             <li>Write three strengths or results you have repeatedly demonstrated.</li>
@@ -78,9 +108,9 @@ export function EvergreenPreview({ event }: { event: EventConfig }) {
             <li>Complete: I help [who] achieve [result] by [how].</li>
             <li>Choose one conversation or action you can take this week to validate the idea.</li>
           </ol>
-          <p className="mt-5 text-sm">Marketing consent example: {consent ? "requested; confirmation still required" : "not requested"}. Gift access is the same either way.</p>
-          <p className="mt-3 text-sm font-semibold">Recording access not yet available in this preview.</p>
-          <button className={ctaStyle+" mt-5 border"} onClick={()=>{setStage("landing");setConsent(false);}}>Return to preview</button>
+          <p className="mt-5 text-sm">{links?"Marketing consent":"Marketing consent example"}: {consent ? "requested; confirmation still required" : "not requested"}. Gift access is the same either way.</p>
+          {links ? <div className="mt-6 flex flex-wrap gap-3"><a className={ctaStyle} style={{background:"#181818",color:"#f2d78e"}} href={links.giftUrl}>Open my gift</a><a className={ctaStyle+" border"} href={links.accessUrl}>Watch the masterclass</a></div>:<p className="mt-3 text-sm font-semibold">Recording access not yet available in this preview.</p>}
+          <button className={ctaStyle+" mt-5 border"} onClick={()=>{setStage("landing");setConsent(false);setLinks(null);setFirstName("");setEmail("");}}>Return to preview</button>
         </div>}
       </div>
     </section>
