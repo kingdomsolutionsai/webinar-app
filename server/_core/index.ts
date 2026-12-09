@@ -9,6 +9,7 @@ import { registerAuthRoutes } from "./authRoutes";
 import path from "path";
 import { appRouter } from "../routers";
 import { registerRoutes } from "../routes";
+import { registerEvergreenRoutes } from "../evergreen";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { syncApprovedReplayOnce } from "../replaySync";
@@ -50,6 +51,7 @@ async function startServer() {
   // Counted downloads and the scheduled sequence dispatch. Must be mounted
   // before the Vite/static fallthrough, which would otherwise swallow them.
   registerRoutes(app);
+  registerEvergreenRoutes(app);
   registerPayhipRoutes(app);
   // tRPC API
   app.use(

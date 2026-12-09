@@ -10,10 +10,12 @@ import Unsubscribe from "./pages/Unsubscribe";
 import EmailUpdates from "./pages/EmailUpdates";
 import Confirm from "./pages/Confirm";
 import Feedback from "./pages/Feedback";
+import ItsYourTurn from "./pages/ItsYourTurn";
 function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path={"/its-your-turn"} component={ItsYourTurn} />
       {/* Owner-only. Dashboard itself gates on auth + admin role. */}
       <Route path={"/dashboard"} component={Dashboard} />
       {/* Public on purpose: reached from an email footer, no login. */}
