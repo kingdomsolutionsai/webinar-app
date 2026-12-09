@@ -43,6 +43,10 @@ export function fulfillmentMessage(firstName: string, giftUrl: string, accessUrl
  * Uncertain provider outcomes are recorded for manual reconciliation, not blindly retried.
  */
 export function registerEvergreenRoutes(app: Express) {
+  app.get("/api/evergreen/status", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ open: process.env.EVERGREEN_REGISTRATION_ENABLED === "true" && registrationOpen(ITS_YOUR_TURN) });
+  });
   app.post("/api/evergreen/register", async (req: Request, res: Response) => {
     const event = ITS_YOUR_TURN;
     res.setHeader("Cache-Control", "no-store");
