@@ -26,7 +26,8 @@ function rateLimited(key: string, limit: number) {
   attempts.set(key, state);
   return false;
 }
-const escape = (v: string) => v.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? c));
+const htmlEntities: Record<string, string> = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const escape = (v: string) => v.replace(/[&<>"']/g, c => htmlEntities[c] ?? c);
 export function fulfillmentMessage(firstName: string, giftUrl: string, accessUrl: string) {
   const name = escape(firstName);
   const gift = escape(giftUrl), access = escape(accessUrl);
