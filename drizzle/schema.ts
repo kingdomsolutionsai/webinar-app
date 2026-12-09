@@ -123,3 +123,21 @@ export const sessionRegistrations = pgTable("sessionRegistrations", {
   index("sessionRegistrations_event_idx").on(table.sessionKey),
 ]);
 export type SessionRegistration = typeof sessionRegistrations.$inferSelect;
+
+/** Evergreen registrations are isolated from the dated session and Payhip ledgers. */
+export const evergreenRegistrations = pgTable("evergreenRegistrations", {
+  id: serial("id").primaryKey(),
+  eventId: varchar("eventId", {length: 80}).notNull(),
+  email: varchar("email", {length: 320}).notNull(),
+  firstName: varchar("firstName", {length: 120}).notNull(),
+  source: varchar("source", {length: 80}),
+  campaign: varchar("campaign", {length: 120}),
+  consentRequestedAt: timestamp("consentRequestedAt"),
+  fulfillmentStatus: varchar("fulfillmentStatus", {length: 24}).notNull().default("pending"),
+  crmStatus: varchar("crmStatus", {length: 24}).notNull().default("pending"),
+  consentStatus: varchar("consentStatus", {length: 24}).notNull().default("not_requested"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  unique("evergreen_event_email_uq").on(table.eventId, table.email),
+  index("evergreen_event_idx").on(table.eventId),
+]);
